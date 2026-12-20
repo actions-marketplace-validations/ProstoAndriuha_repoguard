@@ -1,7 +1,7 @@
 # Roadmap
 
 ## v0.2 — Deeper Supply-Chain & PR Hygiene Rules
-- [ ] `GHA004`: Detect `pull_request_target` with unsafe PR head checkout
+- [x] `GHA004`: Detect `pull_request_target` with unsafe PR head checkout
 - [ ] `SEC002`: Detect `.env` files committed to Git
 - [ ] `HYG005`: Detect broken relative markdown links in `README.md`
 - [ ] `DEP001`: Flag unpinned `pip install` / `curl | sh` in CI scripts

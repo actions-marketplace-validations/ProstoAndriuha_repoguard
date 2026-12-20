@@ -1,5 +1,6 @@
+use crate::rules::{RuleMeta, Severity};
 use serde::{Deserialize, Serialize};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 /// Configuration loaded from `repoguard.toml` (optional).
@@ -16,6 +17,10 @@ pub struct Config {
     /// Maximum allowed file size in bytes for `HYG004` (defaults to 2 MiB).
     #[serde(default)]
     pub max_file_bytes: Option<u64>,
+
+    /// Per-rule severity overrides (e.g. `{ HYG005 = "error" }`).
+    #[serde(default)]
+    pub severity: HashMap<String, Severity>,
 }
 
 impl Config {
@@ -34,6 +39,15 @@ impl Config {
             .iter()
             .map(|s| s.to_ascii_uppercase())
             .collect()
+    }
+
+    /// Effective severity for a rule: the config override when present, else the rule default.
+    pub fn severity_for(&self, meta: RuleMeta) -> Severity {
+        self.severity
+            .iter()
+            .find(|(id, _)| id.eq_ignore_ascii_case(meta.id))
+            .map(|(_, sev)| *sev)
+            .unwrap_or(meta.default_severity)
     }
 
     pub fn is_path_ignored(&self, rel_path: &str) -> bool {

@@ -1,0 +1,6 @@
+- id: repoguard
+  name: repoguard
+  description: Scan the repository for security, supply-chain, and hygiene issues.
+  entry: repoguard check
+  language: rust
+  pass_filenames: false

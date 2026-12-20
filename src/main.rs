@@ -86,6 +86,17 @@ enum Commands {
         diff: Option<String>,
     },
 
+    /// Pin unpinned GitHub Actions `uses:` refs to immutable commit SHAs
+    Fix {
+        /// Target repository directory
+        #[arg(default_value = ".")]
+        path: PathBuf,
+
+        /// Print what would change without writing any files
+        #[arg(long)]
+        dry_run: bool,
+    },
+
     /// List all built-in rules
     Rules,
 
@@ -130,6 +141,60 @@ fn main() -> Result<()> {
                 if failed {
                     std::process::exit(1);
                 }
+            }
+        }
+
+        Commands::Fix { path, dry_run } => {
+            use repoguard::rules::unpinned_actions::{
+                collect_workflow_files, resolve_action_ref, rewrite_uses_lines,
+            };
+            use std::collections::HashMap;
+
+            let files = collect_workflow_files(&path);
+            if files.is_empty() {
+                println!("No workflow files found under {}", path.display());
+                return Ok(());
+            }
+
+            let mut cache: HashMap<(String, String), Option<String>> = HashMap::new();
+            let mut total_pinned = 0usize;
+            let mut changed_files = 0usize;
+            let mut unresolved_all: Vec<String> = Vec::new();
+
+            for file in &files {
+                let content = std::fs::read_to_string(file)?;
+                let mut resolver = |repo: &str, git_ref: &str| {
+                    cache
+                        .entry((repo.to_string(), git_ref.to_string()))
+                        .or_insert_with(|| resolve_action_ref(repo, git_ref))
+                        .clone()
+                };
+                let result = rewrite_uses_lines(&content, &mut resolver);
+
+                if result.content == content {
+                    unresolved_all.extend(result.unresolved);
+                    continue;
+                }
+                changed_files += 1;
+                total_pinned += result.pinned;
+                unresolved_all.extend(result.unresolved);
+
+                if dry_run {
+                    println!("--- {} (dry run)", file.display());
+                    print!("{}", result.content);
+                } else {
+                    std::fs::write(file, &result.content)?;
+                    println!("Pinned {} action(s) in {}", result.pinned, file.display());
+                }
+            }
+
+            for target in &unresolved_all {
+                eprintln!("warning: could not resolve `{target}` to a commit SHA; left unchanged");
+            }
+            if dry_run {
+                println!("Dry run: would pin {total_pinned} action(s) in {changed_files} file(s)");
+            } else {
+                println!("Pinned {total_pinned} action(s) in {changed_files} file(s)");
             }
         }
 

@@ -72,6 +72,19 @@ repoguard rules
 
 # Generate starter repoguard.toml
 repoguard init
+
+# Pin unpinned GitHub Actions to commit SHAs (requires git network access)
+repoguard fix --dry-run
+repoguard fix
+```
+
+### pre-commit
+
+```yaml
+- repo: https://github.com/ProstoAndriuha/repoguard
+  rev: v0.1.0
+  hooks:
+    - id: repoguard
 ```
 
 ---
@@ -85,11 +98,13 @@ Every rule lives in its own standalone file under [`src/rules/`](src/rules/) —
 | `GHA001` | `unpinned-github-action` | `supply-chain` | `error` | Third-party GitHub Actions pinned by mutable tag instead of full 40-char commit SHA |
 | `GHA002` | `workflow-permissions` | `supply-chain` | `error` / `critical` | Missing top-level `permissions:` block or overly broad `permissions: write-all` |
 | `GHA003` | `gha-script-injection` | `supply-chain` | `critical` | Untrusted `${{ github.event.* }}` / `${{ inputs.* }}` interpolated inside `run:` shell commands |
+| `GHA004` | `pull-request-target-checkout` | `supply-chain` | `critical` | `pull_request_target` workflow that checks out the untrusted PR head (`github.event.pull_request.head.sha` / `.head.ref` / `github.head_ref`) via `actions/checkout` `ref:` |
 | `SEC001` | `secret-leak` | `security` | `critical` | Hardcoded API keys (OpenAI, Anthropic, xAI, GitHub, Google, AWS, Stripe, Slack) & private keys |
 | `HYG001` | `ai-slop-markers` | `hygiene` | `error` | Unremoved LLM ellipsis placeholders, conversational AI preambles, and placeholder API keys |
 | `HYG002` | `valid-license` | `hygiene` | `error` / `warning` | Missing, empty, or unreplaced-template `LICENSE` file |
 | `HYG003` | `security-policy` | `hygiene` | `warning` | Missing `SECURITY.md` vulnerability disclosure policy |
 | `HYG004` | `large-file-or-binary` | `hygiene` | `warning` | Oversized files or accidental binary blobs (> 2 MiB by default) |
+| `HYG005` | `broken-relative-links` | `hygiene` | `warning` | Relative Markdown links in `README.md` pointing at missing files or directories |
 
 ### Configuration (`repoguard.toml`)
 
@@ -102,6 +117,10 @@ ignore_paths = ["tests/fixtures", "vendor/"]
 
 # Custom max file size for HYG004 (bytes)
 max_file_bytes = 2097152
+
+# Override the severity of individual rules (info, warning, error, critical)
+[severity]
+HYG005 = "error"
 ```
 
 Suppress an intentional test fixture line inline with `repoguard:ignore`.
