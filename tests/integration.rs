@@ -149,6 +149,68 @@ jobs:
 }
 
 #[test]
+fn sec002_flags_committed_env_files_but_allows_templates() {
+    let dir = tempdir().unwrap();
+
+    // Clean baseline files so only SEC002 findings appear.
+    std::fs::write(
+        dir.path().join("LICENSE"),
+        "MIT License\n\nCopyright (c) 2026 Example Org\n\nPermission is hereby granted, free of charge, to any person obtaining a copy.",
+    )
+    .unwrap();
+    std::fs::write(
+        dir.path().join("SECURITY.md"),
+        "# Security Policy\nReport privately via GitHub Security Advisories.\n",
+    )
+    .unwrap();
+
+    // Committed env files that must be flagged.
+    std::fs::write(dir.path().join(".env"), "DB_PASSWORD=hunter2\n").unwrap();
+    std::fs::write(dir.path().join(".env.production"), "API_KEY=abc\n").unwrap();
+    let sub = dir.path().join("config");
+    std::fs::create_dir_all(&sub).unwrap();
+    std::fs::write(sub.join(".env.local"), "TOKEN=xyz\n").unwrap();
+
+    // Safe templates that must NOT be flagged.
+    std::fs::write(dir.path().join(".env.example"), "DB_PASSWORD=\n").unwrap();
+    std::fs::write(dir.path().join(".env.sample"), "API_KEY=\n").unwrap();
+    std::fs::write(dir.path().join(".env.template"), "TOKEN=\n").unwrap();
+
+    let report = scan_repository(dir.path(), &Config::default(), None).unwrap();
+    let sec002: Vec<_> = report
+        .findings
+        .iter()
+        .filter(|f| f.rule_id == "SEC002")
+        .collect();
+
+    let flagged: Vec<&str> = sec002.iter().map(|f| f.file.as_str()).collect();
+    assert_eq!(
+        sec002.len(),
+        3,
+        "expected 3 SEC002 findings, got: {flagged:?}"
+    );
+    assert!(flagged.contains(&".env"));
+    assert!(flagged.contains(&".env.production"));
+    assert!(flagged.contains(&"config/.env.local"));
+
+    for f in &sec002 {
+        assert!(f.remediation.contains(".gitignore"));
+        assert!(f.remediation.contains("rotate"));
+    }
+
+    // SARIF output must carry the SEC002 remediation guidance.
+    let sarif_str = format_report(&report, OutputFormat::Sarif);
+    let sarif: serde_json::Value = serde_json::from_str(&sarif_str).unwrap();
+    let sarif_text = sarif_str.clone();
+    assert!(sarif_text.contains("SEC002"));
+    assert!(sarif["version"] == "2.1.0");
+
+    // Terminal/GitHub annotations should reference the env file.
+    let gha = format_report(&report, OutputFormat::Github);
+    assert!(gha.contains("file=.env"));
+}
+
+#[test]
 fn gha004_fixture_workflows_flag_head_checkout_only_under_pull_request_target() {
     let fixtures = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/gha004");
 

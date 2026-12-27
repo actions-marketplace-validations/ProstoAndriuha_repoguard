@@ -100,6 +100,7 @@ Every rule lives in its own standalone file under [`src/rules/`](src/rules/) —
 | `GHA003` | `gha-script-injection` | `supply-chain` | `critical` | Untrusted `${{ github.event.* }}` / `${{ inputs.* }}` interpolated inside `run:` shell commands |
 | `GHA004` | `pull-request-target-checkout` | `supply-chain` | `critical` | `pull_request_target` workflow that checks out the untrusted PR head (`github.event.pull_request.head.sha` / `.head.ref` / `github.head_ref`) via `actions/checkout` `ref:` |
 | `SEC001` | `secret-leak` | `security` | `critical` | Hardcoded API keys (OpenAI, Anthropic, xAI, GitHub, Google, AWS, Stripe, Slack) & private keys |
+| `SEC002` | `env-file-committed` | `security` | `critical` | Committed `.env` / `.env.*` files (safe templates like `.env.example`, `.env.sample`, `.env.template` are allowed) |
 | `HYG001` | `ai-slop-markers` | `hygiene` | `error` | Unremoved LLM ellipsis placeholders, conversational AI preambles, and placeholder API keys |
 | `HYG002` | `valid-license` | `hygiene` | `error` / `warning` | Missing, empty, or unreplaced-template `LICENSE` file |
 | `HYG003` | `security-policy` | `hygiene` | `warning` | Missing `SECURITY.md` vulnerability disclosure policy |
